@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareConnect Nurse Station</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #eceef2;
+    --text: #1b1f27;
+    --muted: #5d6573;
+    --border: #d9dde4;
+    --emergency: #c62828;
+    --emergency-bg: #fdecec;
+    --nurse: #1565c0;
+    --food: #2e7d32;
+    --cleaner: #6a4fb3;
+    --key5: #00838f;
+    --key6: #8d5a2b;
+    --warn: #b26a00;
+    --warn-bg: #fff4e0;
+    --ok: #2e7d32;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b;
+      --surface: #1b1f27;
+      --surface-2: #242a34;
+      --text: #e8ebf0;
+      --muted: #9aa3b2;
+      --border: #313846;
+      --emergency: #ff6b6b;
+      --emergency-bg: #3a1c1f;
+      --nurse: #64a8ff;
+      --food: #6fcf76;
+      --cleaner: #b39dff;
+      --key5: #4dd0e1;
+      --key6: #d7a26c;
+      --warn: #ffb74d;
+      --warn-bg: #3a2d14;
+      --ok: #6fcf76;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 2;
+  }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  h1 span { color: var(--muted); font-weight: 450; }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--surface-2); font-size: 14px; white-space: nowrap;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+  .dot.off { background: var(--emergency); }
+  .relays { display: flex; flex-wrap: wrap; gap: 8px; }
+  .relays .pill { font-size: 13px; padding: 4px 10px; }
+  .relays .pill.off { background: var(--emergency-bg); color: var(--emergency); }
+  .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
+  #logout { display: flex; align-items: center; gap: 8px; margin: 0; }
+  #logout[hidden] { display: none; }
+  .who { color: var(--muted); font-size: 14px; }
+  button {
+    font: inherit; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-2); color: var(--text);
+    padding: 8px 14px;
+  }
+  button:hover { filter: brightness(0.97); }
+  button:disabled { opacity: .5; cursor: default; }
+  .banner {
+    display: none; margin: 16px 20px 0; padding: 12px 16px;
+    border-radius: var(--radius); font-weight: 600;
+    background: var(--emergency-bg); color: var(--emergency); border: 1px solid var(--emergency);
+  }
+  .banner.show { display: block; }
+  main { padding: 16px 20px 40px; max-width: 1400px; margin: 0 auto; }
+  .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .summary .pill { font-size: 15px; }
+  .summary .pill b { font-size: 18px; }
+  .summary .pill.em b { color: var(--emergency); }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 24px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--muted);
+    border-radius: var(--radius); padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .card.k1, .card.urgent { border-left-color: var(--emergency); background: var(--emergency-bg); border-color: var(--emergency); animation: pulse 1.6s ease-in-out infinite; }
+  .card.k5 { border-left-color: var(--key5); }
+  .card.k6 { border-left-color: var(--key6); }
+  .card.k2 { border-left-color: var(--nurse); }
+  .card.k3 { border-left-color: var(--food); }
+  .card.k4 { border-left-color: var(--cleaner); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--emergency) 35%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .card.k1, .card.urgent { animation: none; } }
+  .kind { font-size: 22px; font-weight: 750; letter-spacing: .5px; }
+  .k1 .kind { color: var(--emergency); }
+  .k2 .kind { color: var(--nurse); }
+  .k3 .kind { color: var(--food); }
+  .k4 .kind { color: var(--cleaner); }
+  .k5 .kind { color: var(--key5); }
+  .k6 .kind { color: var(--key6); }
+  .urgent .kind { color: var(--emergency); }
+  .where { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .meta .backup { color: #c2410c; font-weight: 600; }
+  .wait { font-variant-numeric: tabular-nums; font-size: 16px; }
+  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); }
+  .card .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+  .card button { background: var(--surface); }
+  .k1 button, .urgent button { background: var(--emergency); border-color: var(--emergency); color: #fff; font-weight: 600; }
+  /* Key settings (Update 11) */
+  details.floor { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
+  details.floor > summary { cursor: pointer; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  details.floor > summary b { font-size: 16px; }
+  .lstate { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); }
+  .lstate.ok { color: var(--ok); }
+  .lstate.wait { color: var(--warn); background: var(--warn-bg); }
+  .keys { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .keys td, .keys th { padding: 8px 12px; border-top: 1px solid var(--border); white-space: nowrap; }
+  .keys input[type=text] { font: inherit; width: 13ch; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: var(--text); text-transform: uppercase; }
+  .keys select { font: inherit; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .keys tr.locked td { color: var(--muted); }
+  .floor .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px 14px; }
+  .floor .err { color: var(--emergency); font-weight: 600; }
+  .preview { font: 12px/1.15 ui-monospace, monospace; background: #000; color: #9fe3ff; padding: 6px 8px; border-radius: 6px; }
+  .empty {
+    padding: 36px 20px; text-align: center; color: var(--muted);
+    background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; background: var(--surface-2); }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  .summary .pill.btn b { color: var(--warn); }
+  .card.btn-miss { border-left-color: var(--emergency); }
+  .card.btn-low { border-left-color: var(--warn); }
+  .card.btn-miss .kind { color: var(--emergency); font-size: 18px; }
+  .card.btn-low .kind { color: var(--warn); font-size: 18px; }
+  .state { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); }
+  .state.s16 { color: var(--ok); }
+  .state.s17 { color: var(--emergency); background: var(--emergency-bg); }
+  .state.s18 { color: var(--warn); background: var(--warn-bg); }
+  .state.s19 { color: var(--emergency); background: var(--emergency-bg); }
+  .state.s0 { color: var(--muted); }
+  .problems { margin-bottom: 12px; }
+  @media (max-width: 600px) {
+    header { padding: 12px 16px; }
+    main { padding: 12px 16px 32px; }
+    .banner { margin: 12px 16px 0; }
+    .clock { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CareConnect <span>Nurse Station</span></h1>
+  <div class="spacer"></div>
+  <span class="pill" id="relay"><span class="dot"></span><span>Connecting…</span></span>
+  <span class="relays" id="relays"></span>
+  <button id="sound" type="button" aria-pressed="false">🔇 Enable sound</button>
+  <span class="clock" id="clock"></span>
+  <form method="post" action="/logout" id="logout" hidden>
+    <span class="who" id="who"></span> <button type="submit">Log out</button>
+  </form>
+</header>
+
+<div class="banner" id="banner"></div>
+<div class="banner warn" id="banner-btn"></div>
+
+<main>
+  <div class="summary">
+    <span class="pill"><b id="n-open">0</b> open</span>
+    <span class="pill em"><b id="n-em">0</b> emergency</span>
+    <span class="pill"><b id="n-handled">0</b> handled (recent)</span>
+    <span class="pill btn"><b id="n-btn">0</b> button problems</span>
+  </div>
+
+  <h2>Open requests</h2>
+  <div id="open"></div>
+
+  <h2>Patient buttons</h2>
+  <div id="btn-problems" class="problems"></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Location</th><th>Button</th><th>Status</th><th>Battery</th><th>Relay</th><th>Since</th></tr></thead>
+      <tbody id="buttons"></tbody>
+    </table>
+  </div>
+
+  <h2>Key settings <span style="text-transform:none;letter-spacing:0;font-weight:400">· what the patient buttons' keys mean on each floor</span></h2>
+  <div id="labels"></div>
+  <p class="meta" style="margin:6px 2px 0">Key 1 is always EMERGENCY. A change goes to the floor relay at its next check-in (within a few minutes)
+    and to each button at its next press or check-in (within 15 minutes). Every change is logged with your name.</p>
+  <div class="table-wrap" style="margin-top:10px">
+    <table>
+      <thead><tr><th>Changed</th><th>Floor</th><th>Key</th><th>Was</th><th>Now</th><th>By</th></tr></thead>
+      <tbody id="label-log"></tbody>
+    </table>
+  </div>
+
+  <h2>Recently handled</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Handled</th><th>Request</th><th>Location</th><th>Presses</th><th>Response time</th><th>By</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const OVERDUE_S = { 1: 60, 2: 300, 3: 600, 4: 900 };  // Waiting longer than this gets an OVERDUE tag
+  let state = null;
+  let clockOffsetMs = 0;  // server time - browser time
+  let soundOn = false;
+  let audioCtx = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nowS = () => (Date.now() + clockOffsetMs) / 1000;
+  const kindName = (k) => (state && state.kinds[k]) || `KIND ${k}`;
+  // Icon numbers match CC_ICON_* in the firmware; the buttons draw their own 8x8 versions
+  const ICON_EMOJI = ["", "🆘", "🩺", "🍽️", "🧹", "💧", "🚻", "⚡", "🛏️", "💡", "📞", "💊", "❓"];
+  const ICON_NAMES = ["(none)", "SOS", "Nurse", "Food", "Cleaning", "Water", "Toilet", "Pain", "Bed", "Light", "Phone", "Medicine", "Help"];
+  const reqName = (q) => q.label || kindName(q.kind);
+  const reqIcon = (q) => (q.icon ? ICON_EMOJI[q.icon] + " " : "");
+  const isUrgent = (q) => q.kind === 1 || !!q.urgent;
+  const dirtyFloors = new Set();   // Key settings being edited: not redrawn by live updates
+  const where = (src) => (state && state.devices[src]) || `Patient ${src}`;
+
+  function fmtDuration(s) {
+    s = Math.max(0, Math.floor(s));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m ${String(sec).padStart(2, "0")}s`;
+    return `${sec}s`;
+  }
+  const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  function render() {
+    if (!state) return;
+    const reqs = [...state.requests].sort((a, b) =>
+      (a.kind === 1 ? 0 : isUrgent(a) ? 1 : 2) - (b.kind === 1 ? 0 : isUrgent(b) ? 1 : 2) || a.first_seen - b.first_seen);
+    const emergencies = reqs.filter((r) => isUrgent(r)).length;
+
+    $("n-open").textContent = reqs.length;
+    $("n-em").textContent = emergencies;
+    $("n-handled").textContent = state.history.length;
+    document.title = reqs.length ? `(${reqs.length}${emergencies ? "!" : ""}) CareConnect` : "CareConnect Nurse Station";
+
+    // Hub radio: the LoRa board on the Pi's USB port
+    const r = state.relay;
+    const up = r.status && r.status.uptime != null ? ` · up ${fmtDuration(r.status.uptime)}` : "";
+    // Airtime in the last hour against its legal limit (1 % = 36 s an hour)
+    let air = "";
+    if (r.online && r.status && r.status.air_limit_ms) {
+      const pct = (r.status.air_ms || 0) / 36000;
+      const limitPct = r.status.air_limit_ms / 36000;
+      const near = r.status.air_ms >= 0.7 * r.status.air_limit_ms;
+      air = ` · <span title="Time on air in the last hour; limit ${limitPct}%"${near ? ' style="color:var(--emergency);font-weight:600"' : ""}>airtime ${pct.toFixed(2)}%</span>`;
+    }
+    $("relay").innerHTML = `<span class="dot ${r.online ? "on" : "off"}"></span>
+      <span>Hub radio ${r.online ? "online" + up : "offline"}${air}</span>`;
+
+    // Floor relays, from their LoRa check-ins
+    const relays = state.relays || [];
+    const now = nowS();
+    $("relays").innerHTML = relays.map((x) => {
+      const ago = fmtDuration(now - x.last_seen);
+      const extra = (x.queue ? ` · holding ${x.queue}` : "") + (x.quiet ? " · quiet" : "");
+      return `<span class="pill ${x.online ? "" : "off"}" title="${esc(x.name)} · last check-in ${ago} ago${x.rssi != null ? " · " + x.rssi + " dBm" : ""}">
+        <span class="dot ${x.online ? "on" : "off"}"></span><span>${esc(x.id)}${x.online ? extra : " offline"}</span></span>`;
+    }).join("");
+
+    const banner = $("banner");
+    const offline = relays.filter((x) => !x.online);
+    if (!r.online) {
+      banner.textContent = r.serial
+        ? "The hub radio is not responding. New calls cannot reach this screen; relays keep them on their own screens and buzzers."
+        : "The hub radio is not connected to the Pi (check its USB cable). New calls cannot reach this screen; relays keep them on their own screens.";
+      banner.classList.add("show");
+    } else if (offline.length) {
+      banner.textContent = offline.map((x) =>
+        `${x.name} has not checked in for ${fmtDuration(now - x.last_seen)}.`).join(" ") +
+        " Calls from that floor may not reach this screen. Check the relay's power and its screen.";
+      banner.classList.add("show");
+    } else {
+      banner.classList.remove("show");
+    }
+
+    $("open").innerHTML = reqs.length ? `<div class="grid">${reqs.map((q) => {
+      return `<article class="card k${q.kind}${isUrgent(q) && q.kind !== 1 ? " urgent" : ""}">
+        <div class="kind">${reqIcon(q)}${esc(reqName(q))}${q.kind > 4 ? ` <span class="meta" style="display:inline">key ${q.kind}</span>` : ""}</div>
+        <div class="where">${esc(where(q.src))}</div>
+        <div class="meta">
+          <span class="wait" data-since="${q.first_seen}"></span>
+          ${q.count > 1 ? `<span>Pressed ${q.count}×</span>` : ""}
+          <span class="tag" data-since="${q.first_seen}" data-limit="${isUrgent(q) ? 60 : (OVERDUE_S[q.kind] || 600)}" hidden>OVERDUE</span>
+        </div>
+        <div class="row">
+          <span class="meta">Since ${fmtTime(q.first_seen)} · ${q.relay && q.relay !== "HUB" ? "via " + esc(q.relay) + (String(q.path || "").includes("backup") ? " <b class=\"backup\">(backup)</b>" : "") : "heard by hub"} · ${q.rssi ?? "?"} dBm</span>
+          <button type="button" data-id="${q.id}">Mark handled</button>
+        </div>
+      </article>`;
+    }).join("")}</div>` : `<div class="empty">No open requests. All patients attended.</div>`;
+
+    $("history").innerHTML = state.history.length ? state.history.map((h) => `<tr>
+        <td class="num">${fmtTime(h.handled_at)}</td>
+        <td>${esc(reqName(h))}</td>
+        <td>${esc(where(h.src))}</td>
+        <td class="num">${h.count}</td>
+        <td class="num">${fmtDuration(h.handled_at - h.first_seen)}</td>
+        <td>${h.handled_by ? esc(h.handled_by) : "—"}</td>
+      </tr>`).join("") : `<tr><td colspan="6" style="color:var(--muted)">Nothing handled yet.</td></tr>`;
+    renderButtons(now);
+    renderLabels();
+    updateTimers();
+  }
+
+  function keyRow(floor, k) {
+    const locked = k.key === 1;
+    const icons = ICON_NAMES.map((n, i) => `<option value="${i}"${i === k.icon ? " selected" : ""}>${ICON_EMOJI[i] || "·"} ${n}</option>`).join("");
+    return `<tr class="${locked ? "locked" : ""}" data-key="${k.key}">
+      <td class="num"><b>${k.key}</b></td>
+      <td><select name="icon" ${locked ? "disabled" : ""} aria-label="Icon for key ${k.key}">${icons}</select></td>
+      <td><input type="text" name="name" maxlength="12" value="${esc(k.name)}" ${locked ? "disabled" : ""} aria-label="Name for key ${k.key}"></td>
+      <td><label><input type="checkbox" name="enabled" ${k.enabled ? "checked" : ""} ${locked ? "disabled" : ""}> In use</label></td>
+      <td><label><input type="checkbox" name="urgent" ${k.urgent ? "checked" : ""} ${locked ? "disabled" : ""}> Urgent</label></td>
+      <td>${locked ? "Fixed" : `<span class="preview" title="Roughly how the button's screen shows it">${esc(String(k.name || "").toUpperCase().slice(0, 12)) || "&nbsp;"}</span>`}</td>
+    </tr>`;
+  }
+
+  function floorStatus(f) {
+    if (!f.version) return `<span class="lstate">Factory keys</span>`;
+    if (f.in_use === f.version) return `<span class="lstate ok">v${f.version} in use on the relay</span>`;
+    return `<span class="lstate wait">v${f.version} waiting for the relay (${6 - f.keys_waiting} of 6 keys confirmed)</span>`;
+  }
+
+  function renderLabels() {
+    const floors = state.labels || [];
+    const box = $("labels");
+    if (!floors.length) {
+      box.innerHTML = `<div class="empty">No floor relays yet. They appear here after their first check-in.</div>`;
+    }
+    const seen = new Set();
+    floors.forEach((f) => {
+      seen.add(f.relay);
+      let el = box.querySelector(`details[data-relay="${f.relay}"]`);
+      if (!el) {
+        if (!box.querySelector("details")) box.innerHTML = "";
+        el = document.createElement("details");
+        el.className = "floor";
+        el.dataset.relay = f.relay;
+        box.appendChild(el);
+      }
+      const summary = `<summary><b>${esc(f.name)}</b><span class="meta">relay ${esc(f.relay)}</span>${floorStatus(f)}
+        <span class="meta">${f.keys.filter((k) => k.enabled).map((k) => `${ICON_EMOJI[k.icon] || ""}${esc(k.name)}`).join(" · ")}</span>
+        ${f.updated ? `<span class="meta">changed ${fmtTime(f.updated)}${f.updated_by ? " by " + esc(f.updated_by) : ""}</span>` : ""}</summary>`;
+      if (dirtyFloors.has(f.relay)) {
+        el.querySelector("summary").outerHTML = summary;   // keep the staff member's edits
+        return;
+      }
+      const open = el.open;
+      el.innerHTML = `${summary}<div class="table-wrap" style="border:none;border-radius:0">
+        <table class="keys"><thead><tr><th>Key</th><th>Icon</th><th>Name (max 12)</th><th></th><th></th><th>Button screen</th></tr></thead>
+        <tbody>${f.keys.map((k) => keyRow(f, k)).join("")}</tbody></table></div>
+        <div class="actions"><button type="button" data-save="${f.relay}">Save and send to floor</button>
+        <button type="button" data-cancel="${f.relay}" hidden>Undo changes</button><span class="err"></span></div>`;
+      el.open = open;
+    });
+    box.querySelectorAll("details[data-relay]").forEach((el) => { if (!seen.has(el.dataset.relay)) el.remove(); });
+
+    const log = state.label_changes || [];
+    const floorName = (r) => (floors.find((f) => f.relay === r) || { name: r }).name;
+    const desc = (k) => (k ? `${ICON_EMOJI[k.icon] || ""}${esc(k.name)}${k.enabled ? "" : " (off)"}${k.urgent ? " · urgent" : ""}` : "—");
+    $("label-log").innerHTML = log.length ? log.map((c) => `<tr>
+        <td class="num">${new Date(c.ts * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</td>
+        <td>${esc(floorName(c.relay))}</td><td class="num">${c.key}</td>
+        <td>${desc(c.before)}</td><td>${desc(c.after)}</td><td>${c.user ? esc(c.user) : "—"}</td></tr>`).join("")
+      : `<tr><td colspan="6" style="color:var(--muted)">No key changes yet.</td></tr>`;
+  }
+
+  const fmtBatt = (mv) => (mv ? `${(mv / 1000).toFixed(2)} V` : "—");
+
+  function renderButtons(now) {
+    const buttons = state.buttons || [];
+    // NO SIGNAL first, then STUCK KEY, then LOW BATTERY
+    const rank = (s) => (s === 17 ? 0 : s === 19 ? 1 : 2);
+    const problems = buttons.filter((b) => b.state === 17 || b.state === 18 || b.state === 19)
+      .sort((a, b) => rank(a.state) - rank(b.state) || a.since - b.since);
+    const missing = problems.filter((b) => b.state === 17);
+    $("n-btn").textContent = problems.length;
+
+    const bb = $("banner-btn");
+    if (missing.length) {
+      bb.textContent = missing.map((b) => `${b.name} has no signal since ${fmtTime(b.since)}.`).join(" ") +
+        " Its calls cannot reach this screen. Check the button's battery, or that it is still in the room.";
+      bb.classList.add("show");
+    } else {
+      bb.classList.remove("show");
+    }
+
+    $("btn-problems").innerHTML = problems.length ? `<div class="grid">${problems.map((b) => `
+      <article class="card ${b.state === 17 || b.state === 19 ? "btn-miss" : "btn-low"}">
+        <div class="kind">${b.state === 17 ? "NO SIGNAL" : b.state === 19 ? "STUCK KEY" : "LOW BATTERY"}</div>
+        <div class="where">${esc(b.name)}</div>
+        <div class="meta"><span>Button ${esc(b.src)} · relay ${esc(b.relay)}</span>
+          <span>Battery ${fmtBatt(b.batt)}</span><span>Since ${fmtTime(b.since)}</span></div>
+        ${b.state === 19 ? `<div class="meta">One key reads pressed with nothing pressed. The button ignores that key until it is released; its other keys still work. Maintenance: check the switch and solder joints.</div>` : ""}
+        ${b.state === 17 ? `<div class="row"><span class="meta">Removed from the room for good?</span>
+          <button type="button" data-remove="${esc(b.src)}">Remove from service</button></div>` : ""}
+      </article>`).join("")}</div>` : "";
+
+    $("buttons").innerHTML = buttons.length ? buttons.map((b) => `<tr>
+        <td>${esc(b.name)}</td>
+        <td class="num">${esc(b.src)}</td>
+        <td><span class="state s${b.state}">${esc(b.state_name)}</span></td>
+        <td class="num">${fmtBatt(b.batt)}</td>
+        <td>${b.relay ? esc(b.relay) : "—"}</td>
+        <td class="num">${b.since ? fmtTime(b.since) : "—"}</td>
+      </tr>`).join("") : `<tr><td colspan="6" style="color:var(--muted)">No buttons reported yet. Each button checks in within its check-in time after power-on.</td></tr>`;
+  }
+
+  // Only the live timers change every second; rebuilding the cards would swallow button clicks
+  function updateTimers() {
+    const now = nowS();
+    document.querySelectorAll(".wait[data-since]").forEach((el) => {
+      el.textContent = `Waiting ${fmtDuration(now - Number(el.dataset.since))}`;
+    });
+    document.querySelectorAll(".tag[data-since]").forEach((el) => {
+      el.hidden = now - Number(el.dataset.since) <= Number(el.dataset.limit);
+    });
+  }
+
+  function tickClock() {
+    $("clock").textContent = new Date(Date.now() + clockOffsetMs).toLocaleTimeString();
+    updateTimers();
+  }
+
+  function beep(freq, startS, durS) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    osc.type = "square";
+    gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + startS);
+    gain.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + startS + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + startS + durS);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + startS);
+    osc.stop(audioCtx.currentTime + startS + durS + 0.05);
+  }
+
+  function alertSound(kind) {
+    if (!soundOn || !audioCtx) return;
+    if (kind === "button") {   // A button went silent: one low tone, not a call
+      beep(440, 0, 0.35);
+      return;
+    }
+    if (kind === 1) {
+      for (let i = 0; i < 6; i++) beep(i % 2 ? 660 : 880, i * 0.25, 0.2);
+    } else {
+      beep(740, 0, 0.18);
+      beep(988, 0.22, 0.25);
+    }
+  }
+
+  $("sound").addEventListener("click", () => {
+    // Browsers only allow audio after a user gesture, so sound must be switched on by hand
+    soundOn = !soundOn;
+    if (soundOn) {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx.resume();
+      alertSound(2);
+    }
+    $("sound").textContent = soundOn ? "🔔 Sound on" : "🔇 Enable sound";
+    $("sound").setAttribute("aria-pressed", String(soundOn));
+  });
+
+  $("labels").addEventListener("input", (e) => {
+    const floor = e.target.closest("details[data-relay]");
+    if (!floor) return;
+    dirtyFloors.add(floor.dataset.relay);
+    floor.querySelector("[data-cancel]").hidden = false;
+    floor.querySelector(".err").textContent = "";
+    const row = e.target.closest("tr[data-key]");
+    if (row && e.target.name === "name") {
+      row.querySelector(".preview").textContent = e.target.value.toUpperCase().slice(0, 12) || "\u00a0";
+    }
+    if (row && e.target.name === "enabled" && !e.target.checked) row.querySelector("[name=urgent]").checked = false;
+  });
+
+  $("labels").addEventListener("click", async (e) => {
+    const cancel = e.target.closest("button[data-cancel]");
+    if (cancel) {
+      dirtyFloors.delete(cancel.dataset.cancel);
+      render();
+      return;
+    }
+    const btn = e.target.closest("button[data-save]");
+    if (!btn) return;
+    const floor = btn.closest("details");
+    const keys = [...floor.querySelectorAll("tr[data-key]")].map((tr) => ({
+      key: Number(tr.dataset.key),
+      name: tr.querySelector("[name=name]").value.trim().toUpperCase(),
+      icon: Number(tr.querySelector("[name=icon]").value),
+      enabled: tr.querySelector("[name=enabled]").checked,
+      urgent: tr.querySelector("[name=urgent]").checked,
+    }));
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    const err = floor.querySelector(".err");
+    try {
+      const res = await fetch(`/api/labels/${btn.dataset.save}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys }) });
+      if (res.status === 401) { location.href = "/login"; return; }
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || res.statusText);
+      dirtyFloors.delete(btn.dataset.save);
+      render();
+    } catch (ex) {
+      err.textContent = ex.message;
+      btn.disabled = false;
+      btn.textContent = "Save and send to floor";
+    }
+  });
+
+  $("btn-problems").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-remove]");
+    if (!btn) return;
+    if (!confirm(`Remove button ${btn.dataset.remove} from service? Use this only when it has been taken out of the room. It comes back by itself if it checks in again.`)) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/buttons/${btn.dataset.remove}/remove`, { method: "POST" });
+      if (res.status === 401) { location.href = "/login"; return; }
+      if (!res.ok && res.status !== 409) throw new Error(res.statusText);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Retry";
+    }
+  });
+
+  $("open").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-id]");
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    try {
+      const res = await fetch(`/api/requests/${btn.dataset.id}/handle`, { method: "POST" });
+      if (res.status === 401) { location.href = "/login"; return; }
+      if (!res.ok && res.status !== 409) throw new Error(res.statusText);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Retry";
+    }
+  });
+
+  function connect() {
+    const es = new EventSource("/events");
+    es.onmessage = (msg) => {
+      const data = JSON.parse(msg.data);
+      state = data.state;
+      clockOffsetMs = state.now * 1000 - Date.now();
+      if (data.event && data.event.type === "alert") {
+        const q = state.requests.find((r) => r.id === data.event.request.id) || data.event.request;
+        alertSound(isUrgent(q) ? 1 : q.kind);
+      }
+      if (data.event && data.event.type === "button" && data.event.changed && data.event.button.state === 17) {
+        alertSound("button");
+      }
+      render();
+    };
+    es.onerror = () => {
+      // A logged-out or expired session also lands here: check, and go to the login page if so
+      fetch("/api/me").then((r) => { if (r.status === 401) location.href = "/login"; }).catch(() => {});
+      if (state) state.relay.online = false;
+      $("relay").innerHTML = `<span class="dot off"></span><span>Hub unreachable, reconnecting…</span>`;
+      const banner = $("banner");
+      banner.textContent = "This screen lost its connection to the hub. Reconnecting…";
+      banner.classList.add("show");
+    };
+  }
+
+  fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((me) => {
+    if (me && me.login) {
+      $("who").textContent = me.user;
+      $("logout").hidden = false;
+    }
+  }).catch(() => {});
+
+  connect();
+  tickClock();
+  setInterval(tickClock, 1000);
+</script>
+</body>
+</html>

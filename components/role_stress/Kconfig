@@ -1,0 +1,32 @@
+menu "Nurse Call System - Stress Test Configuration"
+
+    config CC_STRESS_BOARD_ID
+        hex "Test board ID (use a different one per board)"
+        default 0x0299
+        range 0x0200 0xEFFF
+        help
+            Device ID this board sends as. Give each stress board its own ID
+            (for example 0x0299, 0x029A, 0x029B) so the relay and dashboard
+            can tell the boards apart.
+
+    config CC_STRESS_GAP_MIN_MS
+        int "Minimum gap between random alerts (ms)"
+        default 2000
+        range 100 600000
+        help
+            Shortest random wait before the next simulated button press.
+            Use about 1000-3000 for burst tests with several boards.
+
+    config CC_STRESS_GAP_MAX_MS
+        int "Maximum gap between random alerts (ms)"
+        default 15000
+        range 100 600000
+        help
+            Longest random wait before the next simulated button press.
+
+    config CC_STRESS_REPORT_EVERY
+        int "Print a summary every N alerts"
+        default 50
+        range 1 10000
+
+endmenu

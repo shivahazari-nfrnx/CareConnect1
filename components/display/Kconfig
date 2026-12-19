@@ -1,0 +1,28 @@
+menu "Nurse Call System - OLED Display (Heltec V3.x)"
+
+    config CC_DISPLAY_ENABLE
+        bool "Enable onboard SSD1306 OLED status display"
+        default y
+        help
+            Show live node activity on the onboard 128x64 SSD1306 OLED.
+            When disabled, all display_* calls become no-ops.
+
+    config CC_OLED_SDA
+        int "OLED I2C SDA GPIO"
+        default 17
+        range 0 48
+        depends on CC_DISPLAY_ENABLE
+
+    config CC_OLED_SCL
+        int "OLED I2C SCL GPIO"
+        default 18
+        range 0 48
+        depends on CC_DISPLAY_ENABLE
+
+    config CC_OLED_RST
+        int "OLED reset GPIO"
+        default 21
+        range 0 48
+        depends on CC_DISPLAY_ENABLE
+
+endmenu

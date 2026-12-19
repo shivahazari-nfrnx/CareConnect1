@@ -1,0 +1,20 @@
+M48
+; DRILL file CareConnect ccpcb,0.2 CC-PB-01 Rev 0.1
+; FORMAT={-:-/ absolute / metric / decimal}
+; #@! TF.FileFunction,NonPlated,1,4,NPTH
+FMAT,2
+METRIC
+T1C0.991
+T2C2.700
+%
+G05
+T1
+X59.540Y5.516
+X59.540Y3.484
+X54.460Y4.500
+T2
+X3.200Y38.800
+X60.800Y38.800
+X3.200Y11.500
+X33.500Y3.000
+M30

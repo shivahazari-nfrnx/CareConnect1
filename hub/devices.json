@@ -1,0 +1,12 @@
+{
+  "_comment": "Device ID (hex) to name. Patient buttons: room and bed (floor N bed B = 0xN0BB, e.g. 0x2005). Relays: their floor.",
+  "0201": "Room 101 · Bed A",
+  "0299": "STRESS TEST BOARD",
+  "F201": "Floor 2 relay",
+  "02FE": "Relay test button",
+  "F101": "Floor 1 relay",
+  "F301": "Floor 3 relay",
+  "10FE": "Floor 1 relay test button",
+  "20FE": "Floor 2 relay test button",
+  "30FE": "Floor 3 relay test button"
+}

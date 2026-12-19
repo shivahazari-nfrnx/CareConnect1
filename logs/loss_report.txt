@@ -1,0 +1,11 @@
+CareConnect loss report  2026-12-18 22:40 -> now   (careconnect.db)
+
+Button  Stored Expected Missing   Loss  Msg range     Restarts  RSSI avg/min  Gap times
+---------------------------------------------------------------------------------------
+1001        89       89       0   0.0%  25016..25104         0       -25/-31  
+1002       143      143       0   0.0%  35045..35187         0       -25/-30  
+1003       223      225       2   0.9%  10918..3001          1       -26/-50  00:22(-1) 04:45(-1)
+       missing msg: 2819, 2883
+
+Compare 'Missing' with each button's FAILED count (OLED: 'fail'). Missing calls the button
+counted as OK or BACKUP are silent losses: a relay confirmed them but the Pi never stored them.

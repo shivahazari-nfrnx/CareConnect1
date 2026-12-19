@@ -1,0 +1,26 @@
+# ---- Secrets: never commit these ----
+# The network key every board is built with (cc_build.ps1 reads it from here)
+boards/network_key.txt
+# The ESP-IDF configs hold a copy of the network key
+sdkconfig
+sdkconfig.old
+sdkconfig.*
+*.key
+
+# ---- Build output (rebuilt by cc_build.ps1 / idf.py) ----
+build/
+build*/
+build_*/
+build-*/
+managed_components/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+
+# ---- Local only ----
+backup_*/
+backup_before_*/
+logs/*.db
+*.db

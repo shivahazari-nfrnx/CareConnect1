@@ -1,0 +1,234 @@
+menu "Nurse Call System - Patient Role Configuration"
+
+    config CC_PATIENT_ID
+        hex "Patient button ID"
+        default 0x0201
+        range 0x0200 0xEFFF
+        help
+            This button's device ID, for example 0x0201, 0x0202. Every button
+            needs its own ID; add it to hub/devices.json so the dashboard shows
+            the room name.
+
+    config CC_PATIENT_PRIMARY_FREQ_HZ
+        int "Own floor channel for this button (Hz), 0 = LoRa Radio floor channel"
+        default 0
+        range 0 868000000
+        help
+            Leave at 0 to use the floor channel from "Nurse Call System - LoRa
+            Radio". Set it only when this button's floor uses a different
+            channel from the boards you build from the same sdkconfig.
+
+    config CC_PATIENT_PRIMARY_TRIES
+        int "Tries on the own floor channel"
+        default 5
+        range 1 10
+        help
+            How many times the button tries its own floor's relay (about
+            0.6 s each) before it gives up or moves to the backup channel.
+
+    config CC_PATIENT_BACKUP_FREQ_HZ
+        int "Backup channel: a neighbouring floor (Hz), 0 = none"
+        default 0
+        range 0 868000000
+        help
+            If this floor's relay does not answer, the button sends the same
+            call on a neighbouring floor's channel (for floor 4, floor 3 or 5).
+            That floor's relay acknowledges it and forwards it to the hub,
+            marked as a backup call. Channel plan: P1 865232500 (floors 1, 4),
+            P2 865532500 (floors 2, 5), P3 866125000 (floors 3, 6).
+
+    config CC_PATIENT_BACKUP_TRIES
+        int "Tries on the backup channel"
+        default 4
+        range 1 10
+        depends on CC_PATIENT_BACKUP_FREQ_HZ != 0
+
+    config CC_PATIENT_CHECKIN_MIN
+        int "Check-in every ... minutes"
+        default 15
+        range 1 60
+        help
+            The button wakes this often (counted from its last wake-up) and
+            sends a short check-in with its battery level to its floor relay.
+            The relay reports a button that stays silent (see the relay's
+            "Button missing after" setting). A call also counts as a check-in.
+            Use 1 for bench tests; 15 for real use.
+
+    config CC_PATIENT_BATT_ADC_GPIO
+        int "Battery measurement ADC GPIO (-1 = not measured)"
+        default -1
+        range -1 48
+        help
+            GPIO that reads the battery through a resistor divider. -1 sends
+            battery 0 (unknown), right for a board powered from USB.
+            Heltec WiFi LoRa 32 V3: GPIO 1.
+
+    config CC_PATIENT_BATT_DIVIDER_X1000
+        int "Battery divider ratio x1000"
+        default 4900
+        range 1000 20000
+        depends on CC_PATIENT_BATT_ADC_GPIO >= 0
+        help
+            Battery voltage / ADC pin voltage, times 1000. Heltec V3
+            (390k over 100k): 4900. Check against a multimeter and adjust.
+
+    config CC_PATIENT_BATT_CTRL_GPIO
+        int "Battery divider switch GPIO (-1 = none)"
+        default -1
+        range -1 48
+        depends on CC_PATIENT_BATT_ADC_GPIO >= 0
+        help
+            Pin that switches the divider on only while measuring. Heltec V3:
+            GPIO 37.
+
+    config CC_PATIENT_BATT_CTRL_ON_LEVEL
+        int "Level that switches the divider on (0 or 1)"
+        default 1
+        range 0 1
+        depends on CC_PATIENT_BATT_CTRL_GPIO >= 0
+        help
+            Differs between Heltec V3 board revisions. If the battery reads
+            close to 0 mV, try the other level.
+
+    config CC_PATIENT_LOW_BATT_MV
+        int "Low battery below ... mV"
+        default 3500
+        range 1000 5000
+        help
+            Below this the check-in is marked low battery and the dashboard
+            shows it. 3500 suits one Li-ion cell; set it for the battery the
+            final button uses.
+
+    config CC_BTN_EMERGENCY
+        int "Emergency Call Button GPIO"
+        default 4
+        range 0 48
+        help
+            GPIO pin number assigned to the Emergency Call button (Active HIGH).
+            Must be an RTC-capable GPIO for EXT1 wakeup on ESP32-S3 (GPIO 0-21).
+
+    config CC_BTN_NURSE
+        int "Nurse Call Button GPIO"
+        default 5
+        range -1 48
+        help
+            GPIO pin number assigned to the Nurse Call button (Active HIGH).
+            -1 = key not used (e.g. a faulty key on a test board): ignored, never wakes the board.
+            Must be an RTC-capable GPIO for EXT1 wakeup on ESP32-S3 (GPIO 0-21).
+
+    config CC_BTN_FOOD
+        int "Food Request Button GPIO"
+        default 6
+        range -1 48
+        help
+            GPIO pin number assigned to the Food Request button (Active HIGH).
+            Must be an RTC-capable GPIO for EXT1 wakeup on ESP32-S3 (GPIO 0-21).
+
+    config CC_BTN_CLEANER
+        int "Cleaner Request Button GPIO"
+        default 7
+        range -1 48
+        help
+            GPIO pin number assigned to the Cleaner Request button (Active HIGH).
+            Must be an RTC-capable GPIO for EXT1 wakeup on ESP32-S3 (GPIO 0-21).
+
+    config CC_BTN_KEY5
+        int "Key 5 GPIO (-1 = not fitted)"
+        default 2
+        range -1 21
+        help
+            GPIO of key 5 (Active HIGH, RTC-capable). What key 5 means is set by staff
+            on the dashboard and reaches the button over LoRa (Update 11).
+
+    config CC_BTN_KEY6
+        int "Key 6 GPIO (-1 = not fitted)"
+        default 3
+        range -1 21
+        help
+            GPIO of key 6 (Active HIGH, RTC-capable). Configured on the dashboard like key 5.
+
+    config CC_PATIENT_LABEL_SYNC
+        bool "Keys 2 + 3 held for 3 s fetch the key labels again"
+        default y
+        help
+            Staff gesture: wake the button by holding keys 2 and 3 together for 3 seconds.
+            It then checks in reporting "no labels", so the relay sends the whole set.
+
+    config CC_PATIENT_AUTOTEST_S
+        int "Automatic test calls: seconds between calls (0 = off)"
+        default 0
+        range 0 3600
+        help
+            TEST ONLY. The button presses itself: instead of its check-in it sends a call
+            every this many seconds (about +-10 % random, so buttons do not stay in step),
+            cycling keys 2..6. It counts sent / confirmed / failed calls and shows them on
+            the OLED; the Pi's loss report (hub/loss_report.py) compares them with what it
+            stored. Real presses still work. Use 180 or more with three buttons on one relay
+            (1 % airtime). Set back to 0 for real use.
+
+    config CC_PATIENT_AUTOTEST_EMERGENCY
+        bool "Automatic test calls include key 1 (EMERGENCY)"
+        default n
+        depends on CC_PATIENT_AUTOTEST_S != 0
+        help
+            Off: keys 2..6 only, so the test does not set off emergency alarms.
+
+    config CC_PATIENT_AUTOTEST_RANDOM
+        bool "Random test calls: quiet spells, bursts and long silences"
+        default n
+        depends on CC_PATIENT_AUTOTEST_S != 0
+        help
+            TEST ONLY (cc_build.ps1 ... -AutoTest <s> -Random). Instead of one call every
+            AUTOTEST_S seconds, the button mixes:
+              - single calls with a random wait that averages AUTOTEST_S seconds,
+              - bursts: 3..BURST_MAX calls a few seconds apart (half of them hammer one key),
+              - long silences of 20-40 minutes with barely one call.
+            Never more than MAX_PER_HOUR calls in any 60 minutes, and never silent for more
+            than 40 minutes (it checks in instead), so the relay does not report it missing.
+            Keys are random (2..6, or 1..6 with the EMERGENCY option).
+
+    config CC_PATIENT_AUTOTEST_BURST_PCT
+        int "Random mode: chance that a burst starts after a single call (%)"
+        default 15
+        range 0 100
+        depends on CC_PATIENT_AUTOTEST_RANDOM
+
+    config CC_PATIENT_AUTOTEST_BURST_MAX
+        int "Random mode: most calls in one burst"
+        default 30
+        range 3 60
+        depends on CC_PATIENT_AUTOTEST_RANDOM
+
+    config CC_PATIENT_AUTOTEST_BURST_GAP_S
+        int "Random mode: longest wait between burst calls (s)"
+        default 8
+        range 1 60
+        depends on CC_PATIENT_AUTOTEST_RANDOM
+        help
+            Each wait is 1..this seconds, plus the ~4 s the button is awake for a call.
+
+    config CC_PATIENT_AUTOTEST_LULL_PCT
+        int "Random mode: chance of a 20-40 minute silence (%)"
+        default 10
+        range 0 100
+        depends on CC_PATIENT_AUTOTEST_RANDOM
+
+    config CC_PATIENT_AUTOTEST_MAX_PER_HOUR
+        int "Random mode: most test calls in any 60 minutes"
+        default 60
+        range 1 240
+        depends on CC_PATIENT_AUTOTEST_RANDOM
+        help
+            About one call a minute is what the hub confirmed within its 1 % airtime in
+            earlier tests. With several random buttons on one relay, divide 60 between them.
+
+    config CC_PATIENT_OLED_CONTRAST
+        int "OLED brightness (0-255)"
+        default 255
+        range 0 255
+        help
+            SSD1306 contrast while the screen is on. The screen lights itself, so it is
+            readable in a dark room; lower it if it is too bright at night.
+
+endmenu
+

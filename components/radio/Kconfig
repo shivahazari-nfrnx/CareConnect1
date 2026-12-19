@@ -1,0 +1,129 @@
+menu "Nurse Call System - LoRa Radio"
+
+    config CC_LORA_FREQ_HZ
+        int "Floor channel frequency (Hz)"
+        default 865232500
+        range 865000000 868000000
+        help
+            Centre frequency of this floor's LoRa channel. Every device on the
+            floor (patient buttons, the floor relay, and the hub radio when it
+            serves this floor) must use the same value.
+
+            Channel plan (125 kHz channels, at least 200 kHz apart, clear of the
+            LoRaWAN IN865 defaults 865.0625 / 865.4025 / 865.985 MHz):
+              P1 865232500   floors 1 and 4
+              P2 865532500   floors 2 and 5 (skip if the site uses UHF RFID)
+              P3 866125000   floors 3 and 6
+
+            The old value 866000000 sits only 15 kHz from a LoRaWAN default channel.
+
+    config CC_LORA_SF
+        int "Spreading factor"
+        default 7
+        range 7 12
+        help
+            SF7 is the production setting: a signed 24-byte frame is ~62 ms on
+            air, which keeps patient buttons far below the 1% duty-cycle limit.
+            SF9 (~206 ms) reaches further but uses 3.3x the airtime.
+            All devices on a channel must use the same spreading factor.
+
+    config CC_LORA_HUB_SF
+        int "Relay-to-hub link spreading factor (0 = same as the floor)"
+        default 9
+        range 0 12
+        help
+            Floor relays talk to the hub radio at this spreading factor; patient
+            buttons and their floor relay stay on the floor setting above. A
+            higher SF reaches further down through the floors but each frame
+            takes longer: SF7 ~62 ms, SF8 ~113 ms, SF9 ~206 ms (signed frames).
+
+            The hub radio listens only at this SF, so it no longer hears
+            patient buttons directly (the floor relay always forwards them).
+            Relays and the hub radio must use the same value.
+
+            Airtime: the hub radio sends one reply per call, one clear per
+            handled call, and a reply to each relay every few minutes. At SF9
+            that keeps it under 1% for about 60 calls an hour with 4 relays;
+            at SF8 about twice that. Use 0 to go back to one SF for everything.
+
+    config CC_LORA_SECURE
+        bool "Sign every LoRa frame (reject fake and replayed frames)"
+        default y
+        help
+            Every frame carries the sender's ID, a counter that only goes up,
+            and a 4-byte signature made with the network key below. Boards
+            drop frames with a wrong signature (fake, another network, or old
+            unsigned firmware) and frames whose counter is not new (a recorded
+            frame played back). Frames grow from 14 to 24 bytes: about 62 ms
+            at SF7 and 206 ms at SF9.
+
+            Every board in the building must have the same setting and key.
+
+    config CC_LORA_NETWORK_KEY
+        string "Network key (32 hex characters)"
+        default "6b3e1c9a52f04d87a1e6c3b9d2f05e74"
+        depends on CC_LORA_SECURE
+        help
+            Shared secret of all CareConnect boards in one building. The
+            default works for bench tests only: anyone with this source code
+            knows it. For any real installation generate your own, for example
+            in PowerShell:
+              -join ((1..16) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+            and set the same value on every board. Keep it out of shared
+            documents and chats.
+
+    config CC_LORA_TX_DBM
+        int "Transmit power (dBm, conducted)"
+        default 14
+        range 2 22
+        help
+            +14 dBm with a 2 dBi antenna stays inside 25 mW e.r.p.
+            Use less with a higher-gain antenna.
+
+    config CC_RADIO_AIRTIME_LIMIT
+        bool "Keep to an hourly airtime limit"
+        default y
+        help
+            Every board counts how long it has transmitted in the last 60
+            minutes and holds frames back rather than go over the limit below.
+
+            India, G.S.R. 853(E) (10 December 2021), 865-868 MHz licence-exempt
+            short range devices: a non-specific device at 25 mW e.r.p. may
+            transmit at most 1% of the time, measured over one hour (EN 300 220).
+            That is 36 seconds an hour: about 170 frames at SF9 or 580 at SF7.
+
+            Held-back frames are not lost: calls wait in the relay's queue (and
+            in flash) and go out as soon as airtime frees up.
+
+    config CC_RADIO_AIRTIME_PERMILLE
+        int "Airtime limit per hour (in 0.1 % steps; 10 = 1 %)"
+        default 10
+        range 1 100
+        depends on CC_RADIO_AIRTIME_LIMIT
+        help
+            10 (1 %) for the non-specific category at 25 mW e.r.p. Use a lower
+            value only for bench tests of the limit (1 = 0.1 % = 3.6 s an hour).
+            Do not raise it without checking the category your ETA approval is for.
+
+    config CC_RADIO_AIRTIME_ROUTINE_PCT
+        int "Share of the limit routine frames may use (%)"
+        default 70
+        range 10 100
+        depends on CC_RADIO_AIRTIME_LIMIT
+        help
+            Heartbeats, check-in replies, button status reports and clears stop
+            once this share of the hourly limit is used. The rest is kept for
+            calls: patient alerts, their ACKs, and forwards of calls to the hub.
+
+    config CC_RADIO_AIRTIME_CALLS_OVER_LIMIT
+        bool "Let calls go out even when the hourly limit is used up"
+        default n
+        depends on CC_RADIO_AIRTIME_LIMIT
+        help
+            Off (default): nothing is sent over the limit. Calls wait (they are
+            saved) until airtime frees up.
+            On: calls and their ACKs still go out over the limit, and the board
+            logs every one. This breaks the duty-cycle rule while it happens;
+            agree it with your test lab before using it.
+
+endmenu

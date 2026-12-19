@@ -1,0 +1,21 @@
+CC-RL-01 design-rule check (ccpcb independent checker)
+============================================================
+
+Rules checked: copper clearance 0.20 mm (pad-pad 0.15 mm, inside a manufacturer land pattern 0.10 mm),
+track width >= 0.20 mm, via 0.6/0.3 mm (ring 0.15 mm), drill-to-drill >= 0.25 mm, copper-to-edge >= 0.4 mm,
+copper-to-NPTH >= 0.25 mm, no copper in the antenna keep-out on any layer, no top-layer tracks under module bodies,
+full connectivity of every net (inner planes join their vias and through-hole pads).
+
+Statistics:
+  tracks: 646
+  vias: 113
+  nets: 56
+  unrouted: 0
+  min_track_clearance: 0.201
+  length_mm: 1396.9
+
+Errors: 0
+Warnings: 0
+
+This check is independent of the router but is not a substitute for KiCad DRC plus the
+fabricator's DFM check. Open the .kicad_pcb in KiCad 7 or newer, press B (refill zones), then run DRC.

@@ -1,0 +1,129 @@
+menu "Nurse Call System - Floor Relay Configuration"
+
+    config CC_RELAY_ID
+        hex "Relay ID"
+        default 0xF201
+        range 0xF000 0xFFFE
+        help
+            This relay's device ID, for example 0xF201, 0xF202. Every relay
+            needs its own ID. Add it to hub/devices.json to name its floor
+            on the dashboard.
+
+    config CC_RELAY_HEARTBEAT_MS
+        int "Heartbeat interval in milliseconds"
+        default 45000
+        range 10000 600000
+        help
+            How often the relay checks in with the hub (or its parent relay).
+            The hub marks a relay offline on the dashboard after about 2.5
+            missed check-ins (110 s at the default), so a dead relay is seen
+            within 2 minutes. Two missed replies (see the next setting) mark the
+            hub as lost on the OLED. While the hub is lost the relay checks every 30 s at first, then every
+            60 s after 5 minutes and every 2 minutes after 15, to save airtime.
+
+            A call the hub confirms also counts as a check-in: the next heartbeat
+            then waits a full interval from that call. On a busy floor this saves
+            most heartbeats, and their airtime goes to clears instead.
+
+    config CC_RELAY_HUB_CHECK_S
+        int "Ask the hub for a reply at least every ... seconds"
+        default 300
+        range 60 600
+        help
+            The relay checks in every heartbeat period, but asks the hub to answer
+            only when it has heard nothing from the hub (a confirmed call, a clear,
+            or a reply) for this long. A busy relay almost never needs a reply, so
+            the hub radio's airtime goes to calls.
+
+            The dashboard alarm for a dead relay does not depend on this: it uses
+            the relay's own check-ins. This setting only decides how soon an idle
+            relay notices the hub is down (about this long plus one check-in). A
+            relay with a call to forward notices within seconds.
+
+    config CC_RELAY_SAVE_QUEUE
+        bool "Save waiting calls to flash (survive power cuts)"
+        default y
+        help
+            The relay saves its forward queue (calls ACKed to the patient but
+            not yet confirmed by the hub) and its screen list to flash after
+            every change, and always before it ACKs a patient. After a power
+            cut or reboot it restores them and retries the calls, so an ACKed
+            call is never lost. Uses the NVS partition; a write takes a few ms.
+            Leave on. To wipe saved calls, run "idf.py -B build_relay erase-flash"
+            before flashing.
+
+    config CC_RELAY_BUTTON_MISSING_MIN
+        int "Button missing after ... minutes without a check-in"
+        default 50
+        range 2 480
+        help
+            A button this relay has heard that then sends no check-in and no
+            call for this long is reported to the hub as NO SIGNAL (dead
+            battery, broken, or taken out of range). Make it a little more than
+            three of the button's check-in periods: 50 for the 15-minute
+            default. For a bench test with 1-minute check-ins, use 4.
+
+    config CC_RELAY_UPSTREAM_ID
+        hex "Upstream device ID (hub or parent relay)"
+        default 0x0100
+        range 0x0100 0xFFFE
+        help
+            Where this relay sends its calls. 0x0100 is the hub. Set a parent
+            relay's ID (for example 0xF205) only for a floor that cannot reach
+            the hub directly. One hop at most: a parent relay must itself send
+            straight to the hub.
+
+    config CC_RELAY_UPSTREAM_FREQ_HZ
+        int "Upstream channel (Hz), 0 = same as this floor"
+        default 0
+        range 0 868000000
+        help
+            Leave at 0 when the hub listens on this floor's channel. When the
+            hub radio listens on another floor's channel (for example floors 2
+            and 3 on P2 and P3, the hub on P1), set the hub's channel here. For
+            a one-hop relay, set the parent floor's channel. Either way the
+            relay switches to it only to talk upstream (and to listen for clears
+            right after a check-in), then returns to its own floor.
+
+    config CC_RELAY_BUZZER_GPIO
+        int "Buzzer GPIO (-1 = no buzzer)"
+        default -1
+        range -1 48
+        help
+            Active-high buzzer at the nurse station. It sounds for every new
+            call while the hub is lost, and once when the hub link is lost.
+            Avoid the Heltec V3's fixed pins (8-14 LoRa, 17/18/21 OLED, 35 LED,
+            36 Vext, 0/3/45/46 strapping, 19/20 USB). GPIO 47 or 48 are free.
+
+    config CC_RELAY_TEST_CALLS
+        bool "Test calls from the relay's PRG button"
+        default y
+        help
+            Each short press of the relay's own PRG button creates one call, as
+            if a patient had pressed (cycling EMERGENCY, NURSE, FOOD, CLEANER).
+            It goes through the same queue, forward and hub confirmation as a
+            real call. A long press (2 s) is a check-in from the test button
+            instead, alternating low and normal battery. Lets you test the
+            relay-to-hub link and button status with only two boards.
+            Turn off for installed relays.
+
+    config CC_RELAY_TEST_SRC_ID
+        hex "Test call ID"
+        default 0x02FE
+        range 0x0200 0xEFFF
+        depends on CC_RELAY_TEST_CALLS
+        help
+            The patient ID that test calls appear to come from.
+
+    config CC_RELAY_SELFTEST_INTERVAL_MS
+        int "Automatic test call every ... ms (0 = off)"
+        default 0
+        range 0 3600000
+        depends on CC_RELAY_TEST_CALLS
+        help
+            When above 0, the relay also creates test calls by itself, at random
+            gaps between half and one and a half times this value. 10000 (about
+            one call every 10 s) is a good reliability run. Prints a TEST SUMMARY
+            every 50 calls.
+
+endmenu
